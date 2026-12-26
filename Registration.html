@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Registration</title>
+<style>
+:root{--peach:#ffe4d6;--peach-dark:#f4b99d;--ink:#292421;--muted:#746b66}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Arial,sans-serif}
+main{width:min(900px,94%);margin:38px auto;padding:28px}
+h1{margin:0 0 6px;text-align:center;font-size:clamp(25px,4vw,34px)}
+.sub{text-align:center;color:var(--muted);margin:0 0 26px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.field{display:flex;flex-direction:column;gap:7px}.full{grid-column:1/-1}
+label,.legend{font-weight:600}
+input,select,textarea{width:100%;border:1px solid #f1c8b5;background:var(--peach);border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);outline:none;min-height:46px}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:#d98d69;box-shadow:0 0 0 3px #fbe9df}
+.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--peach);padding:15px;border-radius:10px}
+.services label{font-weight:400;display:flex;align-items:center;gap:8px}.services input{width:auto;min-height:auto;accent-color:#b86c4c}
+button{border:0;border-radius:10px;padding:13px 20px;background:#bd7656;color:white;font-size:16px;font-weight:700;cursor:pointer}
+button:hover{background:#a85f41}.submit{grid-column:1/-1;width:100%}
+#status{text-align:center;grid-column:1/-1;margin:0;color:#286b42}
+@media(max-width:600px){main{margin:15px auto;padding:18px 8px}form{grid-template-columns:1fr;gap:13px}.full,.submit,#status{grid-column:1}.services{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Event Registration</h1>
+<p class="sub">Please enter your event details below</p>
+<form id="registrationForm">
+<div class="field"><label for="name">Name *</label><input id="name" name="name" minlength="3" maxlength="60" placeholder="Enter name" required></div>
+<div class="field"><label for="email">Mail ID *</label><input id="email" name="email" type="email" placeholder="Enter email address" required></div>
+<div class="field"><label for="phone">Phone Number *</label><input id="phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9+() -]{7,20}" placeholder="Enter phone number" required></div>
+<div class="field"><label for="alternatePhone">Alternate Number</label><input id="alternatePhone" name="alternatePhone" type="tel" inputmode="numeric" placeholder="Enter alternate number"></div>
+<div class="field"><label for="eventDate">Select Date *</label><input id="eventDate" name="eventDate" type="date" required></div>
+<div class="field"><label for="eventTime">Select Time *</label><input id="eventTime" name="eventTime" type="time" required></div>
+<div class="field full"><label for="address">Address</label><textarea id="address" name="address" placeholder="District and area"></textarea></div>
+<div class="field"><label for="brideGroomBaby">Bride / Groom / Baby *</label><input id="brideGroomBaby" name="brideGroomBaby" required placeholder="Enter name"></div>
+<div class="field"><label for="eventName">Event Name</label><input id="eventName" name="eventName" placeholder="e.g. Wedding, Birthday"></div>
+<div class="field full"><span class="legend">Photography Services</span>
+<div class="services">
+<label><input type="checkbox" name="services" value="Traditional Photography"> Traditional Photography</label>
+<label><input type="checkbox" name="services" value="Traditional Videography"> Traditional Videography</label>
+<label><input type="checkbox" name="services" value="Candid Photography"> Candid Photography</label>
+<label><input type="checkbox" name="services" value="Candid Videography"> Candid Videography</label>
+<label><input type="checkbox" name="services" value="Outdoor/Indoor Photoshoots"> Outdoor / Indoor Photoshoots</label>
+<label><input type="checkbox" name="services" value="Drone"> Drone</label>
+</div></div>
+<div class="field full"><label for="headCount">Head Count</label><input id="headCount" name="headCount" type="number" min="0" placeholder="Enter head count"></div>
+<p id="status" role="status"></p>
+<button class="submit" id="submitBtn" type="submit">Submit Registration</button>
+</form>
+</main>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbwpifYGtNCXtMqmHqTVVyyE8zgriK9Yk_HBqPrpbj-i7lxL8NCRnmYolI_u_AoB6_mcew/exec";
+function api(action, data) {
+  return new Promise((resolve, reject) => {
+    if (API_URL.includes("PASTE_YOUR")) return reject(new Error("Please add your Apps Script Web App URL in this HTML file."));
+    const callback = "apiCallback_" + Date.now() + "_" + Math.floor(Math.random()*100000);
+    const script = document.createElement("script");
+    const params = new URLSearchParams({action, callback});
+    if (data) params.set("data", JSON.stringify(data));
+    const timer = setTimeout(() => { cleanup(); reject(new Error("API request timed out. Check deployment URL and internet connection.")); }, 20000);
+    function cleanup(){ clearTimeout(timer); delete window[callback]; script.remove(); }
+    window[callback] = result => { cleanup(); resolve(result); };
+    script.onerror = () => { cleanup(); reject(new Error("Could not connect to Spreadsheet API.")); };
+    script.src = API_URL + "?" + params.toString();
+    document.body.appendChild(script);
+  });
+}
+document.getElementById("registrationForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.currentTarget, button = document.getElementById("submitBtn"), status = document.getElementById("status");
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.services = [...form.querySelectorAll('input[name="services"]:checked')].map(x => x.value);
+  button.disabled = true; button.textContent = "Saving..."; status.textContent = "";
+  try {
+    const result = await api("create", data);
+    if (!result.success) throw new Error(result.message || "Save failed.");
+    status.textContent = "Registration saved successfully!";
+    form.reset();
+  } catch(err) { status.textContent = err.message; status.style.color = "#b3261e"; }
+  finally { button.disabled = false; button.textContent = "Submit Registration"; }
+});
+</script>
+</body>
+</html>
